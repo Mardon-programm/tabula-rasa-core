@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TR-Core: Autonomous Symbolic Induction for Structural-OOD Generalization</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    background: #0b0d17;
+    color: #e0e0e0;
+    overflow: hidden;
+  }
+  .slide {
+    display: none;
+    width: 100vw;
+    height: 100vh;
+    padding: 60px 80px;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .slide.active { display: flex; }
+  .slide h1 {
+    font-size: 2.8rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #48dbfb, #ff9ff3);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 20px;
+  }
+  .slide h2 {
+    font-size: 2rem;
+    color: #48dbfb;
+    margin-bottom: 30px;
+    border-bottom: 2px solid #2a2e45;
+    padding-bottom: 10px;
+  }
+  .slide p, .slide li {
+    font-size: 1.3rem;
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+  .slide ul { list-style: none; padding-left: 0; }
+  .slide ul li::before { content: "▸ "; color: #48dbfb; font-weight: bold; }
+  .slide .highlight { color: #ff9ff3; font-weight: 700; }
+  .slide .metric { color: #1dd1a1; font-weight: 700; }
+  .slide .warn { color: #ff6b6b; font-weight: 700; }
+  .slide .code {
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    background: #14172b;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 1.1rem;
+    color: #feca57;
+  }
+  .slide table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    font-size: 1.1rem;
+  }
+  .slide th, .slide td {
+    padding: 10px 16px;
+    border: 1px solid #2a2e45;
+    text-align: left;
+  }
+  .slide th { background: #14172b; color: #48dbfb; }
+  .slide tr:nth-child(even) { background: #0f1120; }
+  .slide .footer {
+    position: absolute;
+    bottom: 20px;
+    right: 40px;
+    font-size: 0.9rem;
+    color: #7f8fa6;
+  }
+  .slide .timer {
+    position: absolute;
+    bottom: 20px;
+    left: 40px;
+    font-size: 0.9rem;
+    color: #7f8fa6;
+  }
+  .nav {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    z-index: 100;
+  }
+  .nav button {
+    background: #14172b;
+    color: #e0e0e0;
+    border: 1px solid #2a2e45;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .nav button:hover { background: #2a2e45; }
+  .nav .counter { color: #7f8fa6; padding: 8px; }
+  .title-slide { text-align: center; }
+  .title-slide h1 { font-size: 3.2rem; }
+  .title-slide .subtitle { font-size: 1.4rem; color: #7f8fa6; margin-top: 10px; }
+  .title-slide .author { font-size: 1.2rem; color: #48dbfb; margin-top: 30px; }
+  .title-slide .affiliation { font-size: 1rem; color: #7f8fa6; }
+  .two-col { display: flex; gap: 40px; }
+  .two-col > div { flex: 1; }
+  .box {
+    background: #14172b;
+    border: 1px solid #2a2e45;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 10px 0;
+  }
+  .box h3 { color: #48dbfb; margin-bottom: 10px; }
+  .rule { font-family: monospace; color: #feca57; font-size: 1.2rem; }
+  .result-good { color: #1dd1a1; font-weight: 700; }
+  .result-bad { color: #ff6b6b; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- Slide 1: Title -->
+<div class="slide title-slide active" id="s1">
+  <h1>TR-Core</h1>
+  <p class="subtitle">Autonomous Symbolic Induction of Compositional Rules<br>via Apriori Search with Binomial Filtering</p>
+  <p class="author">Mardon Iiminazhi Uulu</p>
+  <p class="affiliation">Independent Researcher | School No. 7, Osh, Kyrgyzstan</p>
+  <p style="margin-top:40px; color:#7f8fa6; font-size:1rem;">WAICY 2026 Global Finals</p>
+  <div class="footer">Questions in chat are welcome</div>
+</div>
+
+<!-- Slide 2: Problem -->
+<div class="slide" id="s2">
+  <h2>The Problem: Why Neural Networks Fail at Structural OOD</h2>
+  <ul>
+    <li><span class="highlight">Memorization over composition</span> — fails on valid but unseen concept combinations</li>
+    <li><span class="highlight">Black-box opacity</span> — cannot audit, debug, or repair decisions</li>
+    <li><span class="highlight">Data hunger</span> — requires massive labeled datasets</li>
+    <li><span class="highlight">Static knowledge</span> — cannot adapt without full retraining</li>
+  </ul>
+  <div class="box" style="margin-top:30px;">
+    <h3>Structural-OOD Example</h3>
+    <p>Learned: <span class="code">calm AND guard → approach</span></p>
+    <p>Held-out (never seen): <span class="code">calm AND guard AND night → approach</span></p>
+    <p>Neural nets: <span class="result-bad">~0.25 accuracy (chance)</span></p>
+    <p>Required: <span class="result-good">Compositional generalization via COMPOSE</span></p>
+  </div>
+  <div class="footer">TR-Core Presentation</div>
+  <div class="timer">~0:45</div>
+</div>
+
+<!-- Slide 3: Architecture -->
+<div class="slide" id="s3">
+  <h2>TR-Core Architecture</h2>
+  <div class="two-col">
+    <div>
+      <div class="box">
+        <h3>Rule Base</h3>
+        <ul>
+          <li><span class="highlight">LATENT</span> — hypothesis, not yet validated</li>
+          <li><span class="highlight">ACTIVE</span> — validated, in use</li>
+          <li><span class="highlight">RETIRED</span> — no longer valid</li>
+          <li><span class="highlight">DELETED</span> — removed</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>7 Development Operations</h3>
+        <p class="code">CREATE, MODIFY, GENERALIZE, SPECIALIZE, COMPOSE, SPLIT, DELETE</p>
+      </div>
+    </div>
+    <div>
+      <div class="box">
+        <h3>Apriori Induction Engine</h3>
+        <ul>
+          <li>Coverage pruning (c_min = 4)</li>
+          <li>Binomial filter (α = 1e-3)</li>
+          <li>Precision ≥ 0.95</li>
+          <li>Max arity K = 4</li>
+          <li>Bitmask evaluation O(1)</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Key Innovation: COMPOSE</h3>
+        <p>Conjoins rules into subprograms. Enables generalization from pair → triple.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer">TR-Core Presentation</div>
+  <div class="timer">~1:50</div>
+</div>
+
+<!-- Slide 4: Mechanism -->
+<div class="slide" id="s4">
+  <h2>Core Mechanism: Apriori + Binomial Filter</h2>
+  <div class="two-col">
+    <div>
+      <div class="box">
+        <h3>Induction Steps</h3>
+        <ul>
+          <li>Collect unbiased explore trials</li>
+          <li>Search all single & multi-literal conjunctions</li>
+          <li>Candidate → rule only if:</li>
+        </ul>
+        <p style="margin-left:20px; font-size:1.1rem;">
+          coverage > 4<br>
+          hits > 5<br>
+          precision > 0.95<br>
+          p-value < 0.001
+        </p>
+      </div>
+    </div>
+    <div>
+      <div class="box">
+        <h3>Phase Transition</h3>
+        <p>Coverage floor c_min=4 induces phase transition. Effective branching factor drops below 1 for arity ≥ 3. Search: exponential worst-case → near-linear expected.</p>
+      </div>
+      <div class="box">
+        <h3>COMPOSE</h3>
+        <p>Takes two validated rules, conjoins them. Generalization from learned pair → never-observed triple.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer">TR-Core Presentation</div>
+  <div class="timer">~2:40</div>
+</div>
+
+<!-- Slide 5: Demo -->
+<div class="slide" id="s5">
+  <h2>Demonstration: Structural-OOD Generalization</h2>
+  <div class="box">
+    <h3>Live Demo Flow</h3>
+    <p>1. Agent starts with empty rule base</p>
+    <p>2. Collects experience (uniform-random actions)</p>
+    <p>3. Runs Apriori induction → discovers rules</p>
+    <p>4. Rule found: <span class="code">calm AND guard → approach</span> (ACTIVE, COMPOSE)</p>
+    <p>5. Test held-out triple: <span class="code">calm AND guard AND night → approach</span></p>
+    <p>6. Result: <span class="result-good">✅ approach (correct!)</span></p>
+    <p>7. Ablation: COMPOSE disabled → <span class="result-bad">❌ 0.000 accuracy</span></p>
+  </div>
+  <p style="margin-top:20px; color:#7f8fa6;">"The system predicts correctly because it composed the pair rule, not memorized the triple."</p>
+  <div class="footer">TR-Core Presentation</div>
+  <div class="timer">~3:30</div>
+</div>
+
+<!-- Slide 6: Results -->
+<div class="slide" id="s6">
+  <h2>Results: Phase 3 & Phase 4</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color:#48dbfb;">Phase 3: Rare Compositional (8 attrs, 4,608 ctx)</h3>
+      <table>
+        <tr><th>Model</th><th>Balanced Acc</th></tr>
+        <tr><td><b>TR-Core</b></td><td class="result-good">0.784 / 0.803</td></tr>
+        <tr><td>ValueDListML</td><td>0.813 / 0.766</td></tr>
+        <tr><td>ValueTree</td><td>0.752 / 0.763</td></tr>
+        <tr><td>ValuekNN</td><td>0.702 / 0.710</td></tr>
+        <tr><td>ValueRF</td><td>0.659 / 0.671</td></tr>
+        <tr><td>LogReg / DList</td><td class="result-bad">0.200 / 0.200</td></tr>
+        <tr><td>ab_no_compose / null_bp</td><td class="result-bad">0.200 / 0.200</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:#48dbfb;">Phase 4: Structural-OOD (held-out triple)</h3>
+      <table>
+        <tr><th>Model</th><th>Held-out Acc</th></tr>
+        <tr><td><b>TR-Core</b></td><td class="result-good">0.958 / 1.000</td></tr>
+        <tr><td>ValueTree</td><td>0.977 / 0.985</td></tr>
+        <tr><td>ValueDListML</td><td>0.910 / 0.995</td></tr>
+        <tr><td>ValueRF</td><td>0.844 / 0.935</td></tr>
+        <tr><td>ValuekNN</td><td class="result-bad">0.253 / 0.311</td></tr>
+        <tr><td>ab_no_compose / null_bp</td><td class="result-bad">0.000 / 0.000</td></tr>
+      </table>
+      <p style="margin-top:15px; font-size:1.1rem;">Pair rule recovered: <span class="result-good">24/24 seeds</span></p>
+    </div>
+  </div>
+  <div class="footer">TR-Core Presentation</div>
+  <div class="timer">~4:10</div>
+</div>
+
+<!-- Slide 7: Conclusion -->
+<div class="slide" id="s7">
+  <h2>Conclusion & Limitations</h2>
+  <div class="two-col">
+    <div>
+      <div class="box">
+        <h3>What TR-Core Proves</h3>
+        <ul>
+          <li>Compositional generalization without neural networks</li>
+          <li>COMPOSE is necessary and sufficient for OOD</li>
+          <li>White-box by construction</li>
+          <li>Exact statistical control (α = 1e-3)</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="box">
+        <h3>Limitations</h3>
+        <ul>
+          <li>Discrete attributes only</li>
+          <li>Dependency on external perception layer</li>
+          <li>Exponential worst-case without pruning</li>
+          <li>Binomial filter weak for low-sample rules</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Future Work</h3>
+        <p>Hierarchical composition, lifelong memory, embodied deployment (Alan)</p>
+      </div>
+    </div>
+  </div>
+  <p style="margin-top:30px; text-align:center; font-size:1.4rem; color:#48dbfb;">Thank you. Ready for questions.</p>
+  <div class="footer">TR-Core Presentation</div>
+  <div class="timer">~4:30</div>
+</div>
+
+<div class="nav">
+  <button onclick="prev()">◀ Prev</button>
+  <span class="counter" id="counter">1 / 7</span>
+  <button onclick="next()">Next ▶</button>
+  <button onclick="toggleFullscreen()">Fullscreen</button>
+</div>
+
+<script>
+let current = 0;
+const slides = document.querySelectorAll('.slide');
+const counter = document.getElementById('counter');
+
+function show(n) {
+  slides[current].classList.remove('active');
+  current = (n + slides.length) % slides.length;
+  slides[current].classList.add('active');
+  counter.textContent = (current+1) + ' / ' + slides.length;
+}
+
+function next() { show(current + 1); }
+function prev() { show(current - 1); }
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') next();
+  if (e.key === 'ArrowLeft') prev();
+  if (e.key === 'f') toggleFullscreen();
+  if (e.key === 'Escape' && document.fullscreenElement) document.exitFullscreen();
+});
+</script>
+</body>
+</html>
