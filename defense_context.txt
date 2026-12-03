@@ -1,0 +1,29 @@
+TR-Core defense — WAICY 2026 Global Finals, technical jury.
+
+Project: TR-Core — tabula-rasa symbolic cognitive architecture for autonomous
+compositional rule induction. Zero pretrained weights, embeddings, or LLMs.
+
+Research question: Can a system with zero prior knowledge induce structural
+compositional rules from uniform-random interaction experience, and which
+mechanisms are necessary and sufficient?
+
+Core mechanism: Behavioral Program = changeable rules over fixed substrate.
+Lifecycle LATENT -> ACTIVE -> RETIRED -> DELETED. 7 dev ops: CREATE, MODIFY,
+GENERALIZE, SPECIALIZE, COMPOSE, SPLIT, DELETE.
+
+Induction: Apriori-style conjunction search, arity up to 4, coverage pruning
+(c_min=4) induces phase transition (effective branching factor < 1 for arity >= 3).
+Binomial filter: p-value <= 1e-3 AND precision >= 0.95 AND hits >= 5.
+
+Key results: Phase 3 (8 attributes, 4608 contexts): full_bp balanced acc 0.784
+(rep 0.803) vs kNN 0.702, RF 0.659; logistic regression / single-literal lists 0.20.
+Phase 4 (structural OOD, held-out triple, zero train support): full_bp held-out acc
+0.958 / 1.000; pair rule recovered 24/24 seeds; ab_no_compose and null_bp -> chance.
+
+Neural baselines Phase 4: GNN 1.00, DiffILP 0.185, NTP 0.519 vs TR-Core 0.958-1.00.
+
+Limitations: discrete attributes only, external perception dependency, exponential
+worst-case without pruning, binomial filter weak for low-sample rules.
+
+Defense goals: honest technical defense, no marketing fluff, no invented numbers.
+6-min presentation, 4-min Q&A, English presentation.
